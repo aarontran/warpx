@@ -1537,8 +1537,8 @@ PhysicalParticleContainer::PushPX (WarpXParIter& pti,
     amrex::Real t_chi_max = 0.0;
     if (do_sync) { t_chi_max = m_shr_p_qs_engine->get_minimum_chi_part(); }
     const amrex::Real qed_dt =
-        (momentum_push_type == MomentumPushType::Full) ? dt : amrex::Real(0.5) * dt;
-
+        (momentum_push_type == MomentumPushType::Full) ? dt :
+        (momentum_push_type == MomentumPushType::None) ? amrex::Real(0.0) : amrex::Real(0.5) * dt;
     QuantumSynchrotronEvolveOpticalDepth evolve_opt;
     amrex::ParticleReal* AMREX_RESTRICT p_optical_depth_QSR = nullptr;
     const bool local_has_quantum_sync = has_quantum_sync();

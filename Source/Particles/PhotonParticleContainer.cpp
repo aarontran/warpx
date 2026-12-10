@@ -127,7 +127,8 @@ PhotonParticleContainer::PushPX (WarpXParIter& pti,
     BreitWheelerEvolveOpticalDepth evolve_opt;
     amrex::ParticleReal* AMREX_RESTRICT p_optical_depth_BW = nullptr;
     const amrex::Real qed_dt =
-        (momentum_push_type == MomentumPushType::Full) ? dt : amrex::Real(0.5) * dt;
+        (momentum_push_type == MomentumPushType::Full) ? dt :
+        (momentum_push_type == MomentumPushType::None) ? amrex::Real(0.0) : amrex::Real(0.5) * dt;
     const bool local_has_breit_wheeler = has_breit_wheeler();
     if (local_has_breit_wheeler) {
         evolve_opt = m_shr_p_bw_engine->build_evolve_functor();
