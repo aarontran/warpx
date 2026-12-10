@@ -484,8 +484,13 @@ void WarpX::OneStep (
                     MomentumPushType::Full
                 );
 
-                // communicate particle data
-                mypc->Redistribute();
+                // boundaries (& Redistribute) at half step
+                HandleParticlesAtBoundaries(
+                    a_step,
+                    a_cur_time + 0.5_rt*a_dt,
+                    /*num_moved=*/0,
+                    /*do_sort=*/false
+                );
 
                 // perform particle collisions
                 ExecutePythonCallback("beforecollisions");
@@ -786,7 +791,8 @@ void WarpX::ExplicitFillBoundaryEBUpdateAux ()
     }
 }
 
-void WarpX::HandleParticlesAtBoundaries (int step, amrex::Real cur_time, int num_moved)
+void WarpX::HandleParticlesAtBoundaries (int step, amrex::Real cur_time, int num_moved,
+                                         bool do_sort)
 {
     ExecutePythonCallback("particlescraper");
 
@@ -873,7 +879,7 @@ void WarpX::HandleParticlesAtBoundaries (int step, amrex::Real cur_time, int num
         }
     }
 
-    if (sort_intervals.contains(step+1)) {
+    if (do_sort && sort_intervals.contains(step+1)) {
         if (verbose && !m_limit_verbose_step) {
             amrex::Print() << Utils::TextMsg::Info("re-sorting particles");
         }
