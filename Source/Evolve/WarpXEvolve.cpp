@@ -474,6 +474,32 @@ void WarpX::OneStep (
                     MomentumPushType::SecondHalf
                 );
             }
+            // with collisions placed in the middle of the position push and after the momentum push
+            else if (m_collisions_split_position_push) {
+                // push particles (full momentum and half position)
+                PushParticlesandDeposit(
+                    a_cur_time,
+                    /*skip_deposition=*/true,
+                    PositionPushType::FirstHalf,
+                    MomentumPushType::Full
+                );
+
+                // communicate particle data
+                mypc->Redistribute();
+
+                // perform particle collisions
+                ExecutePythonCallback("beforecollisions");
+                mypc->doCollisions(a_step, a_cur_time, a_dt);
+                ExecutePythonCallback("aftercollisions");
+
+                // push particles (half position)
+                PushParticlesandDeposit(
+                    a_cur_time,
+                    /*skip_deposition=*/true,
+                    PositionPushType::SecondHalf,
+                    MomentumPushType::None
+                );
+            }
             // with collisions placed before the position and momentum push, or without collisions
             else {
                 // perform particle collisions

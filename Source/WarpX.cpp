@@ -2000,35 +2000,50 @@ WarpX::ReadParameters ()
         }
     }
 
-    // Set the default value of m_collisions_split_momentum_push
+    // Set the default value of m_collisions_split_*_push
     m_collisions_split_momentum_push = false;
+    m_collisions_split_position_push = false;
     const amrex::ParmParse pp_collisions("collisions");
     amrex::Vector<std::string> collision_names;
     pp_collisions.queryarr("collision_names", collision_names);
     if (!collision_names.empty()) {
-        if (evolve_scheme == EvolveScheme::Explicit) {
+        // Override m_collisions_split_*_push with user input
+        bool const chose_msplit = pp_collisions.query("split_momentum_push", m_collisions_split_momentum_push);
+        pp_collisions.query("split_position_push", m_collisions_split_position_push);
+
+        if ( ! chose_msplit && evolve_scheme == EvolveScheme::Explicit
+            && ! m_collisions_split_position_push ) {
             m_collisions_split_momentum_push = true;
         }
 
-        // Override m_collisions_split_momentum_push if the corresponding input
-        // parameter collisions.split_momentum_push is set in the input file
-        pp_collisions.query("split_momentum_push", m_collisions_split_momentum_push);
-
-        // Warn the user if collisions with split momentum push are requested in
+        // Warn the user if collisions with split push are requested in
         // combination with algorithms that are not compatible
-        if (m_collisions_split_momentum_push) {
+        if (m_collisions_split_momentum_push || m_collisions_split_position_push) {
             if (evolve_scheme != EvolveScheme::Explicit) {
                 ablastr::warn_manager::WMRecordWarning(
                     "Collisions",
-                    "Collisions with split momentum push not implemented with implicit\
-                    evolve schemes, ignoring collisions.split_momentum_push.",
+                    "Collisions with split push not implemented with implicit\
+                    evolve schemes, ignoring collisions.split_*_push.",
                     ablastr::warn_manager::WarnPriority::low
                 );
             }
+        }
+        if (m_collisions_split_momentum_push) {
             if (particle_pusher_algo == ParticlePusherAlgo::HigueraCary) {
                 WARPX_ABORT_WITH_MESSAGE(
                     "Collisions: collisions.split_momentum_push is not yet implemented with Higuera-Cary momentum pusher.");
             }
+        }
+        if (m_collisions_split_position_push) {
+            if ( ! (   electromagnetic_solver_id == ElectromagneticSolverAlgo::None
+                    || electromagnetic_solver_id == ElectromagneticSolverAlgo::HybridPIC)) {
+                WARPX_ABORT_WITH_MESSAGE(
+                    "Collisions: split_position_push is only implemented for electrostatic and hybrid solvers.");
+            }
+        }
+        if (m_collisions_split_momentum_push && m_collisions_split_position_push) {
+            WARPX_ABORT_WITH_MESSAGE(
+                "Collisions: split_position_push and split_momentum_push cannot both be on.");
         }
     }
 }

@@ -242,7 +242,11 @@ RigidInjectedParticleContainer::PushPX (WarpXParIter& pti,
         const amrex::ParticleReal vz_ave_boosted = vzbeam_ave_boosted;
         const RigidAdvanceMode rigid = rigid_advance_mode;
         constexpr auto inv_c2 = PhysConst::inv_c2_v<amrex::ParticleReal>;
-        if (position_push_type == PositionPushType::Full) {
+        amrex::Real position_dt = dt;
+        if (position_push_type == PositionPushType::FirstHalf || position_push_type == PositionPushType::SecondHalf) {
+            position_dt *= 0.5_rt;
+        }
+        if (position_push_type != PositionPushType::None) {
             amrex::ParallelFor(np_to_push, [=] AMREX_GPU_DEVICE(long i) {
                 amrex::ParticleReal xp, yp, zp;
                 GetPosition(i, xp, yp, zp);
@@ -251,17 +255,17 @@ RigidInjectedParticleContainer::PushPX (WarpXParIter& pti,
                     yp = y_save[i];
                     zp = z_save[i];
                     if (rigid == RigidAdvanceMode::vzbar) {
-                        zp += dt * vz_ave_boosted;
+                        zp += position_dt * vz_ave_boosted;
                     } else {
                         const amrex::ParticleReal gi =
                             1._prt /
                             std::sqrt(1._prt + (ux[i] * ux[i] + uy[i] * uy[i] +
                                                 uz[i] * uz[i]) *
                                                 inv_c2);
-                        zp += dt * uz[i] * gi;
+                        zp += position_dt * uz[i] * gi;
                         if (rigid == RigidAdvanceMode::v) {
-                            xp += dt * ux[i] * gi;
-                            yp += dt * uy[i] * gi;
+                            xp += position_dt * ux[i] * gi;
+                            yp += position_dt * uy[i] * gi;
                         }
                     }
                     SetPosition(i, xp, yp, zp);

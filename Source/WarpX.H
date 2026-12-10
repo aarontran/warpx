@@ -1789,11 +1789,19 @@ private:
 
     /**
      * \brief WarpX class attribute that controls whether collisions are placed
-     *        in the middle of the position push and after the momentum push,
-     *        or before both the position and momentum push. The default value
-     *        is set in WarpX::ReadParameters().
+     *        in the middle of the momentum push.
+     *        Mutually exclusive with m_collisions_split_position_push.
+     *        The default value is set in WarpX::ReadParameters().
      */
     bool m_collisions_split_momentum_push;
+
+    /**
+     * \brief WarpX class attribute that controls whether collisions are placed
+     *        in the middle of the position push.
+     *        Mutually exclusive with m_collisions_split_momentum_push.
+     *        The default value is set in WarpX::ReadParameters().
+     */
+    bool m_collisions_split_position_push;
 
 #ifdef AMREX_USE_EB
     /** Whether to build the EB data separately for each mesh-refinement level (true, default),

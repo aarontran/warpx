@@ -3672,6 +3672,15 @@ Details about the collision models can be found in the :ref:`theory section <mul
     This is only implemented for the explicit evolve scheme and is not available for the implicit evolve schemes, because the implicit
     formulation is intrinsically energy-conserving when combined with MCC collisions, as shown in `Angus et al., J. Comput. Phys. 456, 2022 <https://doi.org/10.1016/j.jcp.2022.111030>`__.
 
+.. pp:param:: collisions.split_position_push
+    :type: ``bool``
+    :default: 0
+    :optional:
+
+    If true, collisions are performed in the middle of the position push, which is split into two substeps.
+    Purpose is similar to ``collisions.split_momentum_push``.
+    You may use either this or ``collisions.split_momentum_push``, but not both.
+
 .. pp:param:: collisions.shuffling_method
     :type: ``bool``
     :default: 0

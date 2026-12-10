@@ -550,7 +550,8 @@ PhysicalParticleContainer::Evolve (ablastr::fields::MultiFabRegister& fields,
     bool const deposit_charge = (
         has_rho &&
         !skip_deposition &&
-        !do_not_deposit
+        !do_not_deposit &&
+        (position_push_type == PositionPushType::Full || position_push_type == PositionPushType::FirstHalf)
     );
     bool const deposit_current = (
         !skip_deposition &&
@@ -560,7 +561,7 @@ PhysicalParticleContainer::Evolve (ablastr::fields::MultiFabRegister& fields,
     bool const split_particles = (
         do_splitting &&
         (subcycling_half == SubcyclingHalf::None || subcycling_half == SubcyclingHalf::SecondHalf) &&
-        (position_push_type == PositionPushType::Full)
+        (position_push_type == PositionPushType::Full || position_push_type == PositionPushType::SecondHalf)
     );
 
 #ifdef AMREX_USE_OMP
@@ -1448,13 +1449,14 @@ PhysicalParticleContainer::PushPX (WarpXParIter& pti,
 
     // Auxiliary booleans
     bool const gather_fields = (
-        !do_not_gather
+        !do_not_gather &&
+        momentum_push_type != MomentumPushType::None
     );
 
     bool const copy_particle_attribs = (
         m_do_back_transformed_particles &&
         (subcycling_half != SubcyclingHalf::SecondHalf) &&
-        (position_push_type == PositionPushType::Full)
+        (position_push_type == PositionPushType::Full || position_push_type == PositionPushType::FirstHalf)
     );
 
     const auto getPosition = GetParticlePosition<PIdx>(pti, offset);
@@ -1610,33 +1612,41 @@ PhysicalParticleContainer::PushPX (WarpXParIter& pti,
         }
 
 #ifdef WARPX_QED
-        if (!do_sync) {
-            doParticleMomentumPush<0>(ux[ip], uy[ip], uz[ip],
-                                          Exp, Eyp, Ezp, Bxp, Byp, Bzp,
-                                          ion_lev ? ion_lev[ip] : 1,
-                                          mass, q, pusher_algo, do_crr,
-                                          t_chi_max,
-                                          dt, momentum_push_type);
-        } else {
-            if constexpr (qed_control == has_qed) {
-                doParticleMomentumPush<1>(ux[ip], uy[ip], uz[ip],
+        if (momentum_push_type != MomentumPushType::None) {
+            if (!do_sync) {
+                doParticleMomentumPush<0>(ux[ip], uy[ip], uz[ip],
                                               Exp, Eyp, Ezp, Bxp, Byp, Bzp,
                                               ion_lev ? ion_lev[ip] : 1,
                                               mass, q, pusher_algo, do_crr,
                                               t_chi_max,
                                               dt, momentum_push_type);
+            } else {
+                if constexpr (qed_control == has_qed) {
+                    doParticleMomentumPush<1>(ux[ip], uy[ip], uz[ip],
+                                                  Exp, Eyp, Ezp, Bxp, Byp, Bzp,
+                                                  ion_lev ? ion_lev[ip] : 1,
+                                                  mass, q, pusher_algo, do_crr,
+                                                  t_chi_max,
+                                                  dt, momentum_push_type);
+                }
             }
         }
 #else
-        doParticleMomentumPush<0>(ux[ip], uy[ip], uz[ip],
-                                      Exp, Eyp, Ezp, Bxp, Byp, Bzp,
-                                      ion_lev ? ion_lev[ip] : 1,
-                                      mass, q, pusher_algo, do_crr,
-                                      dt, momentum_push_type);
+        if (momentum_push_type != MomentumPushType::None) {
+            doParticleMomentumPush<0>(ux[ip], uy[ip], uz[ip],
+                                          Exp, Eyp, Ezp, Bxp, Byp, Bzp,
+                                          ion_lev ? ion_lev[ip] : 1,
+                                          mass, q, pusher_algo, do_crr,
+                                          dt, momentum_push_type);
+        }
 #endif
 
-        if (position_push_type == PositionPushType::Full) {
-            UpdatePosition(xp, yp, zp, ux[ip], uy[ip], uz[ip], dt, mass);
+        if (position_push_type != PositionPushType::None) {
+            amrex::Real position_dt = dt;
+            if (position_push_type == PositionPushType::FirstHalf || position_push_type == PositionPushType::SecondHalf) {
+                position_dt *= 0.5_rt;
+            }
+            UpdatePosition(xp, yp, zp, ux[ip], uy[ip], uz[ip], position_dt, mass);
             setPosition(ip, xp, yp, zp);
         }
 

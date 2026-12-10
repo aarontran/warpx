@@ -3931,6 +3931,10 @@ class Simulation(picmistandard.PICMI_Simulation):
         default=None,
         description="If true, collisions are performed in the middle of the momentum push, which is split into two substeps. This improves energy conservation, as demonstrated in (Vay et al., Phys. Rev. E 111, 2025). This is only implemented for the explicit evolve scheme and is not available for the implicit evolve schemes.",
     )
+    collisions_split_position_push: bool | None = Field(
+        default=None,
+        description="If true, collisions are performed in the middle of the position push, which is split into two substeps. This improves energy conservation, similar to the split momentum push.",
+    )
     embedded_boundary: EmbeddedBoundary | None = Field(
         default=None, description="The embedded boundary of the simulation"
     )
@@ -4154,6 +4158,7 @@ class Simulation(picmistandard.PICMI_Simulation):
                 pywarpx.collisions.collision_names.append(collision.name)
                 collision.collision_initialize_inputs()
             pywarpx.collisions.split_momentum_push = self.collisions_split_momentum_push
+            pywarpx.collisions.split_position_push = self.collisions_split_position_push
 
         if self.embedded_boundary is not None:
             self.embedded_boundary.embedded_boundary_initialize_inputs(self.solver)
