@@ -1509,7 +1509,10 @@ PhysicalParticleContainer::PushPX (WarpXParIter& pti,
         ion_lev = pti.GetiAttribs("ionizationLevel").dataPtr() + offset;
     }
 
-    const bool save_previous_position = m_save_previous_position;
+    const bool save_previous_position = (
+        m_save_previous_position &&
+        (position_push_type == PositionPushType::Full || position_push_type == PositionPushType::FirstHalf)
+    );
     ParticleReal* x_old = nullptr;
     ParticleReal* y_old = nullptr;
     ParticleReal* z_old = nullptr;
