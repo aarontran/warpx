@@ -136,7 +136,11 @@ PhotonParticleContainer::PushPX (WarpXParIter& pti,
     }
 #endif
 
-    const int do_copy = (m_do_back_transformed_particles && (subcycling_half!=SubcyclingHalf::SecondHalf) );
+    const int do_copy = (
+        m_do_back_transformed_particles &&
+        (subcycling_half != SubcyclingHalf::SecondHalf) &&
+        (position_push_type == PositionPushType::Full || position_push_type == PositionPushType::FirstHalf)
+    );
     CopyParticleAttribs copyAttribs;
     if (do_copy) {
         copyAttribs = CopyParticleAttribs(*this, pti, offset);
