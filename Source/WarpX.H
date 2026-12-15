@@ -677,11 +677,17 @@ public:
      *
      * @param step current step
      * @param cur_time current time
+     * @param push_frac fraction of timestep that particles have just
+     *                  advanced after the last B/C call
+     * @param elapsed_frac fraction of timestep elapsed from top of
+     *                     WarpXEvolve loop to the last B/C call
      * @param num_moved number of cells the moving window moved
      * @param do_sort enable or disable particle sorting
      */
-    void HandleParticlesAtBoundaries (int step, amrex::Real cur_time, int num_moved,
-                                      bool do_sort = true);
+    void HandleParticlesAtBoundaries (int step, amrex::Real cur_time,
+                                      amrex::Real push_frac,
+                                      amrex::Real elapsed_frac,
+                                      int num_moved, bool do_sort = true);
 
     // This function does aux(lev) = fp(lev) + I(aux(lev-1)-cp(lev)).
     // Caller must make sure fp and cp have ghost cells filled.

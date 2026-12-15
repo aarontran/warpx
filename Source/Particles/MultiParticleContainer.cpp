@@ -1270,7 +1270,8 @@ void MultiParticleContainer::CheckIonizationProductSpecies()
 }
 
 void MultiParticleContainer::ScrapeParticlesAtEB (
-    ablastr::fields::MultiLevelScalarField const& distance_to_eb)
+    ablastr::fields::MultiLevelScalarField const& distance_to_eb,
+    amrex::Real push_frac)
 {
     if (WarpX::eb_particle_boundary == ParticleBoundaryType::Reflecting ||
         WarpX::eb_particle_boundary == ParticleBoundaryType::Thermal) {
@@ -1279,7 +1280,7 @@ void MultiParticleContainer::ScrapeParticlesAtEB (
             amrex::ParticleReal const mass = pc->getMass();
             amrex::ParticleReal const uth = pc->getBoundaryThermalVelocity();
             for (int lev = 0; lev <= pc->finestLevel(); ++lev) {
-                amrex::Real const dt_lev = warpx.getdt(lev);
+                amrex::Real const dt_lev = warpx.getdt(lev) * push_frac;
                 scrapeParticlesAtEB(*pc, distance_to_eb, lev,
                     ParticleBoundaryProcess::ParticleBoundaryInteraction{
                         dt_lev, mass, WarpX::eb_particle_boundary, uth});

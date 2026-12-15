@@ -151,7 +151,13 @@ void ThetaImplicitEM::FinishStep (const amrex::Real start_time, const int a_step
     // Advance particles from t_{n+1/2} to t_{n+1}
     FinishImplicitParticleUpdate(new_time, a_step);
     if (m_nsubsteps > 1) {
-        m_WarpX->HandleParticlesAtBoundaries(a_step, new_time, 0);
+        const amrex::Real tot_dt = m_WarpX->getdt(0);
+        const amrex::Real time0  = m_WarpX->gett_new(0); // t_n
+        m_WarpX->HandleParticlesAtBoundaries(
+            a_step, new_time,
+            /*push_frac=*/ m_dt/tot_dt,
+            /*elapsed_frac=*/ (start_time - time0)/tot_dt,
+            /*num_moved=*/ 0);
     }
 
     // Particles at t_{n+1}

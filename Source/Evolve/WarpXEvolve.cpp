@@ -279,7 +279,16 @@ WarpX::Evolve (int numsteps)
 
         mypc->ContinuousFluxInjection(cur_time, dt[0]);
 
-        HandleParticlesAtBoundaries(step, cur_time, num_moved);
+        if (m_collisions_split_position_push
+            && (electromagnetic_solver_id == ElectromagneticSolverAlgo::None ||
+                electromagnetic_solver_id == ElectromagneticSolverAlgo::HybridPIC)) {
+            // matched to OneStep(...) logic for split-x push
+            HandleParticlesAtBoundaries(step, cur_time, /*push_frac=*/0.5_rt,
+                                        /*elapsed_frac=*/0.5_rt, num_moved);
+        } else {
+            HandleParticlesAtBoundaries(step, cur_time, /*push_frac=*/1._rt,
+                                        /*elapsed_frac=*/0._rt, num_moved);
+        }
 
         // Resampling requires the particles to be redistributed, which the
         // boundary handler above does.  Running resampling and Redistribute()
@@ -488,6 +497,8 @@ void WarpX::OneStep (
                 HandleParticlesAtBoundaries(
                     a_step,
                     a_cur_time + 0.5_rt*a_dt,
+                    /*push_frac=*/0.5_rt,
+                    /*elapsed_frac=*/0._rt,
                     /*num_moved=*/0,
                     /*do_sort=*/false
                 );
@@ -791,14 +802,15 @@ void WarpX::ExplicitFillBoundaryEBUpdateAux ()
     }
 }
 
-void WarpX::HandleParticlesAtBoundaries (int step, amrex::Real cur_time, int num_moved,
-                                         bool do_sort)
+void WarpX::HandleParticlesAtBoundaries (int step, amrex::Real cur_time,
+                                         amrex::Real push_frac, amrex::Real elapsed_frac,
+                                         int num_moved, bool do_sort)
 {
     ExecutePythonCallback("particlescraper");
 
     mypc->ApplyBoundaryConditions();
     m_particle_boundary_buffer->gatherParticlesFromDomainBoundaries(
-        *mypc, step+1, cur_time);
+        *mypc, step+1, cur_time, push_frac, elapsed_frac);
 
     // Without mesh refinement, use a local redistribute when particles can only
     // have moved by a small number of cells; otherwise fall back to a global one.
@@ -866,10 +878,11 @@ void WarpX::HandleParticlesAtBoundaries (int step, amrex::Real cur_time, int num
     // interact the particles with EB walls (if present)
     if (EB::enabled()) {
         using warpx::fields::FieldType;
-        mypc->ScrapeParticlesAtEB(m_fields.get_mr_levels(FieldType::distance_to_eb, finest_level));
+        mypc->ScrapeParticlesAtEB(m_fields.get_mr_levels(FieldType::distance_to_eb, finest_level),
+                                  push_frac);
         m_particle_boundary_buffer->gatherParticlesFromEmbeddedBoundaries(
             *mypc, m_fields.get_mr_levels(FieldType::distance_to_eb, finest_level),
-            step+1, cur_time);
+            step+1, cur_time, push_frac, elapsed_frac);
         if (eb_particle_boundary == ParticleBoundaryType::Absorbing) {
             // If particles are simply absorbed, no need for a full Redistribute.
             // Instead: simply delete the absorbed particles

@@ -55,7 +55,8 @@ struct FindEmbeddedBoundaryIntersection {
     int m_normal_index;
     int m_step;
     amrex::Real m_cur_time;
-    amrex::Real m_dt;
+    amrex::Real m_dt_push;
+    amrex::Real m_dt_elapsed;
     amrex::Array4<const amrex::Real> m_phiarr;
     amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> m_dxi;
     amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> m_plo;
@@ -90,7 +91,7 @@ struct FindEmbeddedBoundaryIntersection {
         amrex::ParticleReal const uz = dst.m_rdata[PIdx::uz][dst_i];
 
         // Temporary variables to avoid implicit capture
-        amrex::Real const dt = m_dt;
+        amrex::Real const dt = m_dt_push;
         amrex::Array4<amrex::Real const> const phiarr = m_phiarr;
         amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> const dxi = m_dxi;
         amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> const plo = m_plo;
@@ -111,13 +112,13 @@ struct FindEmbeddedBoundaryIntersection {
 
         // Also record the real time on the destination
         dst.m_runtime_idata[m_step_index][dst_i] = m_step;
-        dst.m_runtime_rdata[m_delta_index][dst_i] = (1._rt- dt_fraction)*m_dt;
-        dst.m_runtime_rdata[m_time_index][dst_i] = m_cur_time - dt_fraction*m_dt;
+        dst.m_runtime_rdata[m_delta_index][dst_i] = m_dt_elapsed + (1._rt - dt_fraction)*m_dt_push;
+        dst.m_runtime_rdata[m_time_index][dst_i] = m_cur_time - dt_fraction*m_dt_push;
 
         // Now that dt_fraction has be obtained (with bisect)
         // Save the corresponding position of the particle at the boundary
         amrex::ParticleReal x_temp=xp, y_temp=yp, z_temp=zp;
-        UpdatePosition(x_temp, y_temp, z_temp, ux, uy, uz, -dt_fraction*m_dt, m_mass);
+        UpdatePosition(x_temp, y_temp, z_temp, ux, uy, uz, -dt_fraction*m_dt_push, m_mass);
 
         // Compute the surface normal (in 3D Cartesian coordinates) at the intersection point
         auto const n3d = DistanceToEB::interp_normal(x_temp, y_temp, z_temp, plo, dxi, phiarr);
@@ -159,7 +160,8 @@ struct CopyAndTimestamp {
     int m_normal_index;
     int m_step;
     amrex::Real m_cur_time;
-    amrex::Real m_dt;
+    amrex::Real m_dt_push;
+    amrex::Real m_dt_elapsed;
     int m_idim;
     int m_iside;
 
@@ -359,7 +361,8 @@ void ParticleBoundaryBuffer::clearParticles (int const i) {
 
 void ParticleBoundaryBuffer::gatherParticlesFromDomainBoundaries (
     MultiParticleContainer& mypc,
-    int step_scraped, amrex::Real cur_time)
+    int step_scraped, amrex::Real cur_time, amrex::Real push_frac,
+    amrex::Real elapsed_frac)
 {
     ABLASTR_PROFILE("ParticleBoundaryBuffer::gatherParticles");
 
@@ -451,7 +454,8 @@ void ParticleBoundaryBuffer::gatherParticlesFromDomainBoundaries (
                         {
                           ABLASTR_PROFILE("ParticleBoundaryBuffer::gatherParticles::filterAndTransform");
                           auto& warpx = WarpX::GetInstance();
-                          const auto dt = warpx.getdt(pti.GetLevel());
+                          const auto dt_push    = warpx.getdt(pti.GetLevel()) * push_frac;
+                          const auto dt_elapsed = warpx.getdt(pti.GetLevel()) * elapsed_frac;
                           auto & buf = buffer[i];
                           const int step_scraped_index = buf.GetIntCompIndex("stepScraped") - WarpXParticleContainer::NArrayInt;
                           const int delta_index = buf.GetRealCompIndex("deltaTimeScraped") - WarpXParticleContainer::NArrayReal;
@@ -459,8 +463,10 @@ void ParticleBoundaryBuffer::gatherParticlesFromDomainBoundaries (
                           const int normal_index = buf.GetRealCompIndex("nx") - WarpXParticleContainer::NArrayReal;
                           amrex::filterAndTransformParticles(ptile_buffer, ptile,
                                                              predicate,
-                                                             CopyAndTimestamp{step_scraped_index, delta_index, time_scraped_index, normal_index,
-                                                                              step_scraped, cur_time, dt, idim, iside},
+                                                             CopyAndTimestamp{step_scraped_index, delta_index,
+                                                                              time_scraped_index, normal_index,
+                                                                              step_scraped, cur_time, dt_push,
+                                                                              dt_elapsed, idim, iside},
                                                              0, dst_index);
                         }
                     }
@@ -472,7 +478,8 @@ void ParticleBoundaryBuffer::gatherParticlesFromDomainBoundaries (
 
 void ParticleBoundaryBuffer::gatherParticlesFromEmbeddedBoundaries (
     MultiParticleContainer& mypc, ablastr::fields::MultiLevelScalarField const& distance_to_eb,
-    int step_scraped, amrex::Real cur_time)
+    int step_scraped, amrex::Real cur_time, amrex::Real push_frac,
+    amrex::Real elapsed_frac)
 {
     if (EB::enabled()) {
         ABLASTR_PROFILE("ParticleBoundaryBuffer::gatherParticles::EB");
@@ -563,7 +570,8 @@ void ParticleBoundaryBuffer::gatherParticlesFromEmbeddedBoundaries (
                         ptile_buffer.resize(new_np);
                     }
                     auto &warpx = WarpX::GetInstance();
-                    const auto dt = warpx.getdt(pti.GetLevel());
+                    const auto dt_push    = warpx.getdt(pti.GetLevel()) * push_frac;
+                    const auto dt_elapsed = warpx.getdt(pti.GetLevel()) * elapsed_frac;
                     auto & buf = buffer[i];
                     const int step_scraped_index = buf.GetIntCompIndex("stepScraped") - WarpXParticleContainer::NArrayInt;
                     const int delta_index = buf.GetRealCompIndex("deltaTimeScraped") - WarpXParticleContainer::NArrayReal;
@@ -575,7 +583,8 @@ void ParticleBoundaryBuffer::gatherParticlesFromEmbeddedBoundaries (
                         amrex::filterAndTransformParticles(ptile_buffer, ptile, predicate,
                                                            FindEmbeddedBoundaryIntersection{step_scraped_index, delta_index,
                                                                                             time_scraped_index, normal_index,
-                                                                                            step_scraped, cur_time, dt, phiarr, dxi, plo,
+                                                                                            step_scraped, cur_time, dt_push,
+                                                                                            dt_elapsed, phiarr, dxi, plo,
                                                                                             pc.getMass()},
                                                            0, dst_index);
 

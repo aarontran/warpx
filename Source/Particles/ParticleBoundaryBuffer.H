@@ -42,10 +42,13 @@ public:
 
     void gatherParticlesFromDomainBoundaries (
         MultiParticleContainer& mypc,
-        int step_scraped, amrex::Real cur_time);
+        int step_scraped, amrex::Real cur_time, amrex::Real push_frac,
+        amrex::Real elapsed_frac
+    );
     void gatherParticlesFromEmbeddedBoundaries (
         MultiParticleContainer& mypc, ablastr::fields::MultiLevelScalarField const& distance_to_eb,
-        int step_scraped, amrex::Real cur_time
+        int step_scraped, amrex::Real cur_time, amrex::Real push_frac,
+        amrex::Real elapsed_frac
     );
 
     void redistribute ();
