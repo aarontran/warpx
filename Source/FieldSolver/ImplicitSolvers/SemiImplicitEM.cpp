@@ -167,7 +167,8 @@ void SemiImplicitEM::FinishStep (const amrex::Real start_time, const int a_step)
             a_step, new_time,
             /*push_frac=*/ m_dt/tot_dt,
             /*elapsed_frac=*/ (start_time - time0)/tot_dt,
-            /*num_moved=*/ 0);
+            /*num_moved=*/ 0,
+            /*do_sort=*/ false);
     }
 
     // Particles at t_{n+1}
